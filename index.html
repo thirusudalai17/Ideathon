@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disaster Management Control Room</title>
+<style>
+:root{--bg:#eef2f4;--card:#fff;--ink:#12202b;--mut:#5b6b77;--line:#d5dde2;--red:#c62828;--amb:#d98200;--grn:#00796b;--blu:#0b5c8a;--hd:#0f2a3d}
+@media (prefers-color-scheme:dark){:root{--bg:#0d161d;--card:#16222b;--ink:#e6edf1;--mut:#9aabb7;--line:#2a3a46;--hd:#091218}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+header{background:var(--hd);color:#fff;padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header h1{font-size:20px;margin:0}
+header small{color:#9fb4c3;display:block}
+.sos{background:var(--red);color:#fff;border:0;border-radius:6px;padding:10px 16px;font-weight:700;cursor:pointer}
+nav{display:flex;gap:4px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line);padding:0 10px}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;color:var(--mut);font-size:15px;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--ink);border-color:var(--blu);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:16px}
+section{display:none}section.on{display:block}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat,.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.stat b{font-size:28px;display:block}.stat span{color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+h2{font-size:17px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+.btn{background:var(--blu);color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer;font:inherit;margin-top:10px}
+.btn.s{padding:5px 10px;margin:0 4px 0 0;font-size:13px}.btn.g{background:var(--grn)}.btn.r{background:var(--red)}.btn.o{background:var(--amb)}
+.row{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.row:first-of-type{border-top:0}
+.tag{display:inline-block;padding:2px 9px;border-radius:12px;color:#fff;font-size:12px;font-weight:600}
+.Critical{background:var(--red)}.High{background:var(--amb)}.Moderate{background:var(--blu)}.Low{background:var(--grn)}
+.bar{height:9px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:6px;width:200px;max-width:100%}
+.bar i{display:block;height:100%;background:var(--grn)}
+.mut{color:var(--mut);font-size:13px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tools input,.tools select{width:auto;flex:1;min-width:140px}
+svg{width:100%;height:auto;background:var(--bg);border-radius:8px;border:1px solid var(--line)}
+svg text{fill:var(--mut);font-size:11px}
+#banner{display:none;background:var(--red);color:#fff;padding:10px 18px;font-weight:600}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:6px;display:none;z-index:9}
+.log div{font-size:13px;padding:5px 0;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Disaster Management Control Room</h1><small id="clock"></small></div>
+  <button class="sos" onclick="sos()">Send emergency broadcast</button>
+</header>
+<div id="banner"></div>
+<nav id="tabs"></nav>
+<main>
+
+<section id="dash" class="on">
+  <div class="stats" id="stats"></div>
+  <div class="grid">
+    <div class="card"><h2>Risk map (zones)</h2><svg id="map" viewBox="0 0 400 260"></svg><div class="mut">Dot size = people affected. Colour = severity.</div></div>
+    <div class="card"><h2>Incidents by type</h2><svg id="chart" viewBox="0 0 400 260"></svg></div>
+    <div class="card"><h2>Recent activity</h2><div class="log" id="log"></div></div>
+  </div>
+</section>
+
+<section id="inc">
+  <div class="grid">
+    <div class="card"><h2>Report an incident</h2>
+      <label>Disaster type</label><select id="iType"><option>Flood</option><option>Cyclone</option><option>Earthquake</option><option>Fire</option><option>Landslide</option><option>Tsunami</option></select>
+      <label>Zone</label><select id="iZone"></select>
+      <label>Severity</label><select id="iSev"><option>Low</option><option>Moderate</option><option selected>High</option><option>Critical</option></select>
+      <label>People affected</label><input id="iPpl" type="number" min="0" value="100">
+      <label>Details</label><textarea id="iDesc" rows="2" placeholder="Road blocked near bus stand..."></textarea>
+      <button class="btn" onclick="addInc()">Report incident</button>
+    </div>
+    <div class="card"><h2>Active incidents</h2>
+      <div class="tools"><input id="q" placeholder="Search zone or type" oninput="renderInc()"><select id="fs" onchange="renderInc()"><option value="">All severity</option><option>Critical</option><option>High</option><option>Moderate</option><option>Low</option></select></div>
+      <div id="incList"></div>
+      <button class="btn g" onclick="exportCSV()">Download CSV report</button>
+    </div>
+  </div>
+</section>
+
+<section id="shl"><div class="card"><h2>Relief shelters</h2><div id="shList"></div></div></section>
+
+<section id="res"><div class="card"><h2>Resource inventory</h2><div id="resList"></div></div></section>
+
+<section id="vol">
+  <div class="grid">
+    <div class="card"><h2>Volunteer registration</h2>
+      <label>Name</label><input id="vName"><label>Phone</label><input id="vPh" inputmode="tel">
+      <label>Skill</label><select id="vSk"><option>First aid</option><option>Rescue boat</option><option>Driver</option><option>Cooking</option><option>Medical</option><option>Communication</option></select>
+      <button class="btn" onclick="addVol()">Register volunteer</button></div>
+    <div class="card"><h2>Volunteers</h2><div id="volList"></div></div>
+  </div>
+</section>
+
+<section id="saf">
+  <div class="grid">
+    <div class="card"><h2>Safety guide</h2><select id="tipSel" onchange="renderTips()"></select><ul id="tips"></ul></div>
+    <div class="card"><h2>Emergency contacts</h2><div id="contacts"></div></div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+var ZONES={Chennai:[300,70],Cuddalore:[270,120],Nagapattinam:[290,175],Madurai:[190,180],Coimbatore:[80,130],Nilgiris:[60,90],Kanyakumari:[160,240],Salem:[140,95]};
+var TIPS={
+Flood:["Move to higher ground at once","Switch off the mains and avoid wet wires","Never walk or drive through flowing water","Keep drinking water boiled","Keep documents in a waterproof bag"],
+Cyclone:["Stay indoors away from windows","Keep torch, radio and power bank ready","Fill water containers early","Fishermen must return to shore","Move to the nearest shelter if told"],
+Earthquake:["Drop, cover and hold on","Stay away from glass and heavy shelves","Do not use lifts","After shaking stops, move outside to open ground","Expect aftershocks"],
+Fire:["Alert everyone and call 101","Crawl low under smoke","Never use a lift","Close doors behind you","Stop, drop and roll if clothes catch fire"],
+Landslide:["Leave if you hear rumbling or see cracks","Move sideways, not downhill","Stay away from river channels","Listen to local alerts","Do not return until declared safe"],
+Tsunami:["Move inland and uphill immediately","Do not wait for official warnings after a strong quake","Stay away from the beach","Keep away until the all-clear","Waves arrive in series"]};
+var CONTACTS=[["Disaster Management (TN State)","1070"],["District Emergency Operations","1077"],["Ambulance","108"],["Fire and Rescue","101"],["Police","100"],["Women Helpline","181"],["National Emergency","112"]];
+
+var S=null,KEY="dm_v1";
+function seed(){return{
+inc:[{id:1,type:"Flood",zone:"Cuddalore",sev:"Critical",ppl:1200,desc:"River Gadilam overflow, 8 villages cut off",t:"08:10",st:"Open"},
+{id:2,type:"Cyclone",zone:"Nagapattinam",sev:"High",ppl:800,desc:"Landfall expected in 6 hours",t:"09:30",st:"Open"},
+{id:3,type:"Landslide",zone:"Nilgiris",sev:"Moderate",ppl:150,desc:"Ghat road blocked near Coonoor",t:"10:05",st:"Open"},
+{id:4,type:"Fire",zone:"Coimbatore",sev:"Low",ppl:20,desc:"Godown fire controlled",t:"11:20",st:"Resolved"}],
+sh:[{n:"Govt Higher Sec School, Cuddalore",zone:"Cuddalore",cap:500,occ:430},{n:"Community Hall, Nagapattinam",zone:"Nagapattinam",cap:300,occ:120},{n:"Cyclone Shelter, Chennai",zone:"Chennai",cap:700,occ:60}],
+rs:[{n:"Food packets",q:1500,min:500,u:"pkts"},{n:"Drinking water",q:900,min:1000,u:"litres"},{n:"Medical kits",q:120,min:50,u:"kits"},{n:"Rescue boats",q:6,min:4,u:"boats"},{n:"Blankets",q:300,min:200,u:"pcs"}],
+vo:[{n:"Arun Kumar",ph:"98430 11111",sk:"Rescue boat",as:"Cuddalore"},{n:"Meena S",ph:"97890 22222",sk:"Medical",as:""},{n:"Ravi",ph:"99940 33333",sk:"Driver",as:""}],
+log:["11:20 Fire in Coimbatore marked Resolved","10:05 Landslide reported in Nilgiris","09:30 Cyclone alert raised for Nagapattinam"]}}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}if(!S)S=seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function now(){var d=new Date();return d.toTimeString().slice(0,5)}
+function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display="none"},2500)}
+function log(m){S.log.unshift(now()+" "+m);S.log=S.log.slice(0,12);save()}
+function beep(){try{var a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();setTimeout(function(){o.stop()},500)}catch(e){}}
+
+var TABS=[["dash","Dashboard"],["inc","Incidents"],["shl","Shelters"],["res","Resources"],["vol","Volunteers"],["saf","Safety and contacts"]];
+function tabs(){$("tabs").innerHTML=TABS.map(function(t,i){return '<button class="'+(i?'':'on')+'" data-t="'+t[0]+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join("")}
+function go(id){document.querySelectorAll("section").forEach(function(s){s.classList.toggle("on",s.id===id)});document.querySelectorAll("nav button").forEach(function(b){b.classList.toggle("on",b.dataset.t===id)})}
+
+function renderStats(){
+ var open=S.inc.filter(function(i){return i.st==="Open"});
+ var ppl=open.reduce(function(a,i){return a+i.ppl},0);
+ var cap=S.sh.reduce(function(a,s){return a+s.cap},0),occ=S.sh.reduce(function(a,s){return a+s.occ},0);
+ var low=S.rs.filter(function(r){return r.q<r.min}).length;
+ var crit=open.filter(function(i){return i.sev==="Critical"}).length;
+ $("stats").innerHTML=[["Open incidents",open.length],["Critical",crit],["People affected",ppl],["Shelter beds free",cap-occ],["Volunteers",S.vo.length],["Low stock items",low]].map(function(x){return '<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join("");
+ var b=$("banner");
+ if(crit){b.style.display="block";b.textContent="ALERT: "+crit+" critical incident(s) need immediate response."}else b.style.display="none";
+}
+function renderMap(){
+ var col={Critical:"#c62828",High:"#d98200",Moderate:"#0b5c8a",Low:"#00796b"},h="";
+ for(var z in ZONES){h+='<circle cx="'+ZONES[z][0]+'" cy="'+ZONES[z][1]+'" r="3" fill="#888"/><text x="'+(ZONES[z][0]+7)+'" y="'+(ZONES[z][1]+4)+'">'+z+'</text>'}
+ S.inc.filter(function(i){return i.st==="Open"}).forEach(function(i){var p=ZONES[i.zone];if(p)h+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(8+Math.min(22,i.ppl/60))+'" fill="'+col[i.sev]+'" fill-opacity=".55" stroke="'+col[i.sev]+'"/>'});
+ $("map").innerHTML=h;
+ var c={};S.inc.forEach(function(i){c[i.type]=(c[i.type]||0)+1});
+ var k=Object.keys(c),m=Math.max.apply(null,k.map(function(x){return c[x]}).concat([1])),g="";
+ k.forEach(function(x,j){var w=c[x]/m*220,y=20+j*38;g+='<text x="5" y="'+(y+14)+'">'+x+'</text><rect x="90" y="'+y+'" width="'+w+'" height="22" rx="4" fill="#0b5c8a"/><text x="'+(96+w)+'" y="'+(y+15)+'">'+c[x]+'</text>'});
+ $("chart").innerHTML=g;
+ $("log").innerHTML=S.log.map(function(l){return "<div>"+esc(l)+"</div>"}).join("");
+}
+function renderInc(){
+ var q=$("q").value.toLowerCase(),f=$("fs").value;
+ var l=S.inc.filter(function(i){return(!f||i.sev===f)&&(i.zone+i.type+i.desc).toLowerCase().indexOf(q)>-1});
+ var o={Critical:0,High:1,Moderate:2,Low:3};l.sort(function(a,b){return o[a.sev]-o[b.sev]});
+ $("incList").innerHTML=l.length?l.map(function(i){return '<div class="row"><div><span class="tag '+i.sev+'">'+i.sev+'</span> <b>'+esc(i.type)+'</b> in '+esc(i.zone)+'<div class="mut">'+esc(i.desc)+' · '+i.ppl+' affected · '+i.t+' · '+i.st+'</div></div><div>'+(i.st==="Open"?'<button class="btn s g" onclick="resolve('+i.id+')">Resolve</button>':'')+'<button class="btn s r" onclick="delInc('+i.id+')">Delete</button></div></div>'}).join(""):'<div class="mut">No incidents match. Report one using the form.</div>';
+}
+function renderSh(){
+ $("shList").innerHTML=S.sh.map(function(s,i){var p=Math.round(s.occ/s.cap*100);return '<div class="row"><div><b>'+esc(s.n)+'</b><div class="mut">'+esc(s.zone)+' · '+s.occ+' / '+s.cap+' ('+p+'%)'+(p>=90?' · FULL SOON':'')+'</div><div class="bar"><i style="width:'+p+'%;background:'+(p>=90?'#c62828':p>=70?'#d98200':'#00796b')+'"></i></div></div><div><button class="btn s g" onclick="chk('+i+',10)">Check in 10</button><button class="btn s o" onclick="chk('+i+',-10)">Check out 10</button></div></div>'}).join("");
+}
+function renderRes(){
+ $("resList").innerHTML=S.rs.map(function(r,i){var low=r.q<r.min;return '<div class="row"><div><b>'+esc(r.n)+'</b> '+(low?'<span class="tag Critical">Low stock</span>':'')+'<div class="mut">'+r.q+' '+r.u+' (minimum '+r.min+')</div></div><div><button class="btn s o" onclick="rsAdj('+i+',-100)">Dispatch 100</button><button class="btn s g" onclick="rsAdj('+i+',100)">Restock 100</button></div></div>'}).join("");
+}
+function renderVol(){
+ var z=Object.keys(ZONES).map(function(k){return '<option>'+k+'</option>'}).join("");
+ $("volList").innerHTML=S.vo.map(function(v,i){return '<div class="row"><div><b>'+esc(v.n)+'</b><div class="mut">'+esc(v.sk)+' · '+esc(v.ph)+' · '+(v.as?'Assigned: '+esc(v.as):'Available')+'</div></div><div><select id="as'+i+'" style="width:auto">'+z+'</select> <button class="btn s" onclick="assign('+i+')">Assign</button></div></div>'}).join("");
+}
+function renderTips(){$("tips").innerHTML=TIPS[$("tipSel").value].map(function(t){return "<li>"+t+"</li>"}).join("")}
+
+function addInc(){
+ var p=parseInt($("iPpl").value)||0;
+ var i={id:Date.now(),type:$("iType").value,zone:$("iZone").value,sev:$("iSev").value,ppl:p,desc:$("iDesc").value.trim()||"No details",t:now(),st:"Open"};
+ S.inc.unshift(i);log(i.sev+" "+i.type+" reported in "+i.zone);save();$("iDesc").value="";
+ if(i.sev==="Critical"){beep();toast("Critical alert raised for "+i.zone)}else toast("Incident reported");
+ all();
+}
+function resolve(id){S.inc.forEach(function(i){if(i.id===id){i.st="Resolved";log(i.type+" in "+i.zone+" marked Resolved")}});save();all()}
+function delInc(id){S.inc=S.inc.filter(function(i){return i.id!==id});save();all()}
+function chk(i,n){var s=S.sh[i];if(n>0&&s.occ+n>s.cap){toast("Shelter is full");return}s.occ=Math.max(0,s.occ+n);log("Shelter "+s.n+": "+(n>0?"+":"")+n+" people");save();all()}
+function rsAdj(i,n){var r=S.rs[i];if(n<0&&r.q+n<0){toast("Not enough stock");return}r.q+=n;log((n<0?"Dispatched ":"Restocked ")+Math.abs(n)+" "+r.n);save();if(n<0&&r.q<r.min)toast(r.n+" is below minimum");all()}
+function addVol(){var n=$("vName").value.trim(),p=$("vPh").value.trim();if(!n||p.replace(/\D/g,"").length<10){toast("Enter a name and a 10-digit phone number");return}S.vo.push({n:n,ph:p,sk:$("vSk").value,as:""});log("Volunteer "+n+" registered");save();$("vName").value="";$("vPh").value="";all()}
+function assign(i){S.vo[i].as=$("as"+i).value;log(S.vo[i].n+" assigned to "+S.vo[i].as);save();all()}
+function sos(){beep();var o=S.inc.filter(function(i){return i.st==="Open"&&(i.sev==="Critical"||i.sev==="High")});toast("Broadcast sent: "+o.length+" high-risk alert(s) to all zones");log("Emergency broadcast sent")}
+function exportCSV(){
+ var r=[["Type","Zone","Severity","People","Status","Time","Details"]].concat(S.inc.map(function(i){return[i.type,i.zone,i.sev,i.ppl,i.st,i.t,i.desc]}));
+ var csv=r.map(function(x){return x.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n");
+ var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="incident-report.csv";a.click();
+}
+function all(){renderStats();renderMap();renderInc();renderSh();renderRes();renderVol()}
+
+load();tabs();
+$("iZone").innerHTML=Object.keys(ZONES).map(function(k){return '<option>'+k+'</option>'}).join("");
+$("tipSel").innerHTML=Object.keys(TIPS).map(function(k){return '<option>'+k+'</option>'}).join("");
+$("contacts").innerHTML=CONTACTS.map(function(c){return '<div class="row"><span>'+c[0]+'</span><a class="btn s" style="text-decoration:none" href="tel:'+c[1]+'">Call '+c[1]+'</a></div>'}).join("");
+renderTips();all();
+setInterval(function(){$("clock").textContent=new Date().toLocaleString()},1000);
+$("clock").textContent=new Date().toLocaleString();
+</script>
+</body>
+</html>
