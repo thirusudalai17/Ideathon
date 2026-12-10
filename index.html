@@ -2,6 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Disaster Management Control Room</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d32f2f">
 <style>
 :root{--card:rgba(15,23,42,.66);--tx:#e8eefc;--mut:#94a3b8;--bd:rgba(255,255,255,.12);--in:rgba(255,255,255,.08);color-scheme:dark}
 [data-theme=light]{--card:rgba(255,255,255,.8);--tx:#0f172a;--mut:#475569;--bd:rgba(15,23,42,.12);--in:#fff;color-scheme:light}
@@ -203,4 +205,7 @@ bc.onmessage=e=>{S=JSON.parse(localStorage.getItem('dmcr'));R();if(e.data.a)aler
 document.documentElement.dataset.theme='dark';G();R();
 navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];wx();R()},()=>wx(),{timeout:8000}):wx();
 setInterval(()=>wx(),6e5);
+if ('serviceWorker' in navigator)
+  navigator.serviceWorker.register('./sw.js');
+
 </script></body></html>
