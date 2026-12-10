@@ -1,0 +1,305 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offline Emergency SOS</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  padding: 15px;
+  color: #1e293b;
+}
+
+.container {
+  max-width: 520px;
+  margin: auto;
+  background: white;
+  padding: 22px;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px #0001;
+}
+
+h2 { text-align: center; }
+
+input, textarea, button {
+  width: 100%;
+  padding: 13px;
+  margin: 9px 0;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+input, textarea {
+  border: 1px solid #cbd5e1;
+}
+
+textarea { min-height: 85px; }
+
+button {
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.sos {
+  background: #dc2626;
+  color: white;
+}
+
+.secondary {
+  background: #2563eb;
+  color: white;
+}
+
+.card {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 15px;
+  margin-top: 15px;
+}
+
+#qr {
+  display: flex;
+  justify-content: center;
+  margin: 15px;
+}
+
+#qr img, #qr canvas {
+  max-width: 100%;
+}
+
+.hidden { display: none; }
+
+small { color: #64748b; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🆘 Offline Emergency SOS</h2>
+<p>Generate an emergency alert without internet.</p>
+
+<div id="victim">
+  <h3>Victim Emergency Form</h3>
+
+  <input id="name" placeholder="Your Name">
+
+  <input id="phone" placeholder="Emergency Contact Number">
+
+  <textarea id="message"
+    placeholder="Describe your emergency"></textarea>
+
+  <button class="secondary" onclick="getLocation()">
+    📍 Capture GPS Location
+  </button>
+
+  <p id="locationStatus">Location not captured</p>
+
+  <button class="sos" onclick="createSOS()">
+    🚨 GENERATE EMERGENCY SOS
+  </button>
+
+  <div id="result" class="card hidden">
+    <h3>Emergency QR Code</h3>
+    <div id="qr"></div>
+    <p>Show this QR code to a nearby rescue volunteer.</p>
+    <button class="secondary" onclick="downloadQR()">
+      Download QR
+    </button>
+    <p id="reference"></p>
+  </div>
+</div>
+
+<hr>
+
+<div class="card">
+  <h3>🦺 Volunteer Rescue Mode</h3>
+  <p>Scan a victim's QR code using your phone camera.</p>
+
+  <button class="secondary" onclick="startScanner()">
+    Open QR Scanner
+  </button>
+
+  <div id="scanner"></div>
+  <div id="received" class="hidden">
+    <h3>🚨 Emergency Received</h3>
+    <div id="details"></div>
+    <button class="secondary" onclick="saveVolunteerAlert()">
+      Save Emergency Record
+    </button>
+  </div>
+</div>
+
+</div>
+
+<!-- QR generation and scanning libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<script>
+let gps = null;
+let emergencyData = null;
+let scanner = null;
+
+function getLocation() {
+  if (!navigator.geolocation) {
+    alert("GPS unavailable. Enter your location manually in the message.");
+    return;
+  }
+
+  document.getElementById("locationStatus").textContent =
+    "Getting location...";
+
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      gps = {
+        lat: position.coords.latitude,
+        lng: position.coords.longitude
+      };
+
+      document.getElementById("locationStatus").textContent =
+        "GPS captured successfully";
+    },
+    () => {
+      document.getElementById("locationStatus").textContent =
+        "GPS unavailable. Continue with manual location.";
+    },
+    { enableHighAccuracy: true, timeout: 15000 }
+  );
+}
+
+function createSOS() {
+  const name = document.getElementById("name").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const message = document.getElementById("message").value.trim();
+
+  if (!name || !message) {
+    alert("Enter your name and emergency details.");
+    return;
+  }
+
+  emergencyData = {
+    id: "SOS-" + Date.now(),
+    type: "EMERGENCY",
+    name,
+    phone,
+    message,
+    gps,
+    createdAt: new Date().toISOString()
+  };
+
+  localStorage.setItem(
+    "offline_emergency",
+    JSON.stringify(emergencyData)
+  );
+
+  document.getElementById("result").classList.remove("hidden");
+  document.getElementById("qr").innerHTML = "";
+
+  new QRCode(document.getElementById("qr"), {
+    text: JSON.stringify(emergencyData),
+    width: 220,
+    height: 220,
+    correctLevel: QRCode.CorrectLevel.L
+  });
+
+  document.getElementById("reference").textContent =
+    "Reference: " + emergencyData.id;
+}
+
+function downloadQR() {
+  const canvas = document.querySelector("#qr canvas");
+  const image = canvas || document.querySelector("#qr img");
+
+  if (!image) {
+    alert("Generate the QR code first.");
+    return;
+  }
+
+  const link = document.createElement("a");
+  link.href = image.toDataURL
+    ? image.toDataURL("image/png")
+    : image.src;
+  link.download = "Emergency-SOS.png";
+  link.click();
+}
+
+async function startScanner() {
+  if (!window.Html5Qrcode) {
+    alert("QR scanner library is unavailable. Connect to internet to load it first.");
+    return;
+  }
+
+  try {
+    if (!scanner) {
+      scanner = new Html5Qrcode("scanner");
+    }
+
+    await scanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: 220 },
+      async decodedText => {
+        try {
+          const data = JSON.parse(decodedText);
+
+          if (data.type !== "EMERGENCY" || !data.id) {
+            throw new Error("Invalid SOS QR");
+          }
+
+          emergencyData = data;
+
+          document.getElementById("details").textContent =
+            "Name: " + data.name +
+            " | Phone: " + (data.phone || "Not provided") +
+            " | Emergency: " + data.message +
+            " | Location: " +
+            (data.gps
+              ? data.gps.lat + ", " + data.gps.lng
+              : "Unavailable");
+
+          document.getElementById("received").classList.remove("hidden");
+
+          await scanner.stop();
+        } catch (error) {
+          alert("Invalid emergency QR code.");
+        }
+      },
+      () => {}
+    );
+  } catch (error) {
+    alert("Camera access failed. Allow camera permission and use HTTPS.");
+  }
+}
+
+function saveVolunteerAlert() {
+  if (!emergencyData) return;
+
+  const records = JSON.parse(
+    localStorage.getItem("volunteer_alerts") || "[]"
+  );
+
+  if (!records.some(item => item.id === emergencyData.id)) {
+    records.push({
+      ...emergencyData,
+      receivedAt: new Date().toISOString(),
+      status: "Received by volunteer"
+    });
+  }
+
+  localStorage.setItem("volunteer_alerts", JSON.stringify(records));
+
+  alert("Emergency record saved on this device.");
+}
+
+</script>
+</body>
+</html>
